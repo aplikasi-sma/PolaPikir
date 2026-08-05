@@ -181,11 +181,19 @@
 
         <!-- Rencana Tindak Lanjut & Intervensi -->
         <div class="bg-white rounded-2xl shadow p-6 mb-12">
-            <h3 class="text-xl font-bold text-gray-800 mb-2 flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
-                Rencana Tindak Lanjut & Intervensi (Otomatis AI)
-            </h3>
-            <p class="text-gray-500 text-sm mb-6">Rekomendasi ini disusun secara otomatis berdasarkan tren mayoritas data profil pola pikir GTK/Murid saat ini. Anda dapat mengeditnya.</p>
+            <div class="flex flex-col md:flex-row justify-between md:items-center mb-6 gap-4">
+                <div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-2 flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
+                        Rencana Tindak Lanjut & Intervensi
+                    </h3>
+                    <p class="text-gray-500 text-sm">Rekomendasi dasar disusun otomatis. Gunakan Gemini AI untuk analisis yang lebih mendalam dan spesifik.</p>
+                </div>
+                <button id="btn-gemini-ai" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg shadow transition flex items-center text-sm shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                    Analisis dengan Gemini AI
+                </button>
+            </div>
             
             <div class="space-y-5">
                 <div>
@@ -253,6 +261,7 @@
         const btnLogoutAdmin = document.getElementById('btn-logout-admin');
         const btnSavePlan = document.getElementById('btn-save-plan');
         const excelUpload = document.getElementById('excel-upload');
+        const btnGeminiAi = document.getElementById('btn-gemini-ai');
 
         const form = document.getElementById('mindset-form');
         const questionsContainer = document.getElementById('questions-container');
@@ -556,6 +565,103 @@
 
         btnSavePlan.addEventListener('click', () => {
             showToast('Rencana Intervensi berhasil disimpan secara lokal!', true);
+        });
+
+        // Integrasi Gemini API untuk LLM
+        const geminiApiKey = ""; // Dibiarkan kosong, akan diisi otomatis oleh sistem di latar belakang
+
+        btnGeminiAi.addEventListener('click', async () => {
+            if (gtkData.length === 0) {
+                showToast('Belum ada data untuk dianalisis oleh AI.', false);
+                return;
+            }
+
+            const originalBtnText = btnGeminiAi.innerHTML;
+            btnGeminiAi.disabled = true;
+            btnGeminiAi.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Gemini memproses...`;
+
+            // Hitung data saat ini
+            let growth = 0, fixed = 0, mixed = 0;
+            gtkData.forEach(d => {
+                if (d.profileType === 'growth') growth++;
+                else if (d.profileType === 'fixed') fixed++;
+                else mixed++;
+            });
+
+            // Susun Prompt/Perintah ke Gemini
+            const prompt = `Saya memiliki data asesmen pemetaan pola pikir (mindset) dari ${gtkData.length} responden (guru/murid) di sekolah saya.
+Data statistik saat ini:
+- Memiliki Pola Pikir Bertumbuh (Growth Mindset): ${growth} orang
+- Memiliki Pola Pikir Tetap (Fixed Mindset): ${fixed} orang
+- Memiliki Pola Pikir Campuran (Mixed Mindset): ${mixed} orang
+
+Tolong bertindak sebagai Pakar Psikologi Pendidikan dan bantu saya menyusun tindak lanjut.
+Buatkan respons dalam format JSON yang berisi 3 properti:
+1. "analisis": Paragraf analisis psikologis mendalam mengenai kondisi pola pikir kelompok ini berdasarkan angka distribusi di atas.
+2. "strategi": 3-4 poin strategi intervensi yang terukur, inovatif, dan praktis bagi kepala sekolah untuk menggeser 'fixed mindset' menjadi 'growth mindset'.
+3. "rpp": 3 ide konkret bagaimana guru dapat mengintegrasikan penguatan 'growth mindset' ini ke dalam modul ajar atau kegiatan RPP di kelas (contoh: metode penilaian, aktivitas refleksi, dsb).
+
+Gunakan Bahasa Indonesia yang profesional, suportif, dan mudah diimplementasikan.`;
+
+            // Konfigurasi menggunakan responseSchema agar Gemini membalas tepat dalam format JSON
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            analisis: { type: "STRING" },
+                            strategi: { type: "STRING" },
+                            rpp: { type: "STRING" }
+                        },
+                        required: ["analisis", "strategi", "rpp"]
+                    }
+                }
+            };
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${geminiApiKey}`;
+
+            try {
+                // Panggil API Gemini
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                
+                // Cek dan tampilkan jawaban LLM ke TextArea
+                if (result.candidates && result.candidates.length > 0 && result.candidates[0].content && result.candidates[0].content.parts.length > 0) {
+                    const jsonRes = JSON.parse(result.candidates[0].content.parts[0].text);
+                    
+                    const aiAnalisis = document.getElementById('ai-analisis');
+                    const aiStrategi = document.getElementById('ai-strategi');
+                    const aiRpp = document.getElementById('ai-rpp');
+
+                    aiAnalisis.value = jsonRes.analisis;
+                    aiStrategi.value = jsonRes.strategi;
+                    aiRpp.value = jsonRes.rpp;
+
+                    // Efek visual kedipan biru saat teks berubah
+                    [aiAnalisis, aiStrategi, aiRpp].forEach(el => {
+                        el.classList.remove('highlight-update');
+                        void el.offsetWidth; 
+                        el.classList.add('highlight-update');
+                    });
+
+                    showToast('Analisis cerdas dari Gemini berhasil dimuat!', true);
+                } else {
+                    throw new Error("Format respons tidak sesuai");
+                }
+            } catch (error) {
+                console.error('Error calling Gemini API:', error);
+                showToast('Gagal memuat analisis dari Gemini. Silakan coba lagi.', false);
+            } finally {
+                btnGeminiAi.disabled = false;
+                btnGeminiAi.innerHTML = originalBtnText;
+            }
         });
 
         // Fitur Impor Data via Excel (SheetJS)
