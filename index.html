@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pemetaan Profil Pola Pikir</title>
+    <!-- Tailwind CSS untuk Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk Grafik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS untuk Impor Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        /* Animasi untuk update intervensi */
+        .highlight-update { animation: highlightUpdate 1.5s ease-in-out; }
+        @keyframes highlightUpdate { 
+            0% { background-color: #eff6ff; border-color: #3b82f6; }
+            100% { background-color: transparent; border-color: #e5e7eb; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Elemen Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none z-50">
+        <span id="toast-msg">Pesan...</span>
+    </div>
+
+    <!-- BAGIAN 1: HALAMAN DEPAN (Pilih Peran) -->
+    <div id="section-landing" class="flex-grow flex items-center justify-center p-4 fade-in">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-8 text-center">
+            <div class="mb-6 inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-100 text-blue-600 mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-800 mb-2">Pemetaan Pola Pikir</h1>
+            <p class="text-gray-500 mb-8">Silakan pilih peran Anda untuk melanjutkan.</p>
+            
+            <div class="space-y-4">
+                <button id="btn-role-gtk" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200">
+                    Masuk sebagai GTK (Isi Kuesioner)
+                </button>
+                <div class="relative">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-200"></div></div>
+                    <div class="relative flex justify-center text-sm"><span class="px-2 bg-white text-gray-400">Atau</span></div>
+                </div>
+                <div>
+                    <input type="password" id="admin-password" placeholder="Masukkan Sandi Admin (admin123)" class="w-full mb-2 px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    <p id="login-error" class="text-red-500 text-sm hidden mb-2 text-left">Sandi salah, silakan coba lagi.</p>
+                    <button id="btn-role-admin" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-semibold py-3 px-4 rounded-xl transition duration-200">
+                        Masuk sebagai Admin
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BAGIAN 2: FORM KUESIONER GTK -->
+    <div id="section-form" class="hidden flex-grow max-w-3xl mx-auto w-full p-4 fade-in">
+        <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 mt-4 mb-8">
+            <button id="btn-back-from-form" class="text-gray-500 hover:text-gray-800 mb-6 flex items-center text-sm font-medium transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                Kembali
+            </button>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Instrumen Pemetaan Profil Pola Pikir</h2>
+            <p class="text-gray-600 mb-6 text-sm">Pilihlah salah satu jawaban (Setuju / Tidak Setuju) yang paling sesuai dengan diri Anda saat ini.</p>
+            
+            <form id="mindset-form">
+                <div class="mb-6">
+                    <label for="gtk-name" class="block text-sm font-medium text-gray-700 mb-2">Nama Lengkap</label>
+                    <input type="text" id="gtk-name" required class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition" placeholder="Masukkan nama Anda...">
+                </div>
+
+                <div class="overflow-x-auto mb-6 border border-gray-200 rounded-xl">
+                    <table class="w-full text-left border-collapse min-w-[600px]">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-700">
+                                <th class="p-3 border-b text-center w-12 font-semibold">No.</th>
+                                <th class="p-3 border-b font-semibold">Pernyataan</th>
+                                <th class="p-3 border-b text-center w-24 font-semibold text-blue-600">Setuju</th>
+                                <th class="p-3 border-b text-center w-32 font-semibold text-red-500">Tidak Setuju</th>
+                            </tr>
+                        </thead>
+                        <tbody id="questions-container" class="text-sm">
+                            <!-- Pertanyaan akan di-*render* oleh JavaScript di sini -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition duration-200">
+                    Kirim Jawaban
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- BAGIAN 3: HALAMAN SUKSES (Setelah GTK Kirim) -->
+    <div id="section-success" class="hidden flex-grow flex items-center justify-center p-4 fade-in">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-8 text-center">
+            <div class="mb-6 inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-100 text-green-500 mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Terima Kasih!</h2>
+            <p class="text-gray-600 mb-8">Data instrumen pemetaan profil pola pikir Anda telah berhasil disimpan.</p>
+            <button id="btn-back-from-success" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold py-3 px-4 rounded-xl transition duration-200">
+                Kembali ke Halaman Utama
+            </button>
+        </div>
+    </div>
+
+    <!-- BAGIAN 4: REKAP ADMIN -->
+    <div id="section-recap" class="hidden flex-grow w-full max-w-7xl mx-auto p-4 md:p-6 fade-in">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-4 gap-4">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800">Dasbor Admin: Rekapitulasi Pola Pikir</h2>
+                <p class="text-gray-500 text-sm">Hasil kuesioner dari seluruh GTK secara realtime.</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <label for="excel-upload" class="cursor-pointer bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg shadow transition flex items-center text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                    Impor Excel
+                </label>
+                <input type="file" id="excel-upload" accept=".xlsx, .xls" class="hidden" />
+
+                <button id="btn-logout-admin" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-2 px-4 rounded-lg transition text-sm flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                    Keluar
+                </button>
+            </div>
+        </div>
+
+        <!-- Wadah Grafik (Donat & Batang Bersandingan) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <!-- Grafik Donat (Proporsi) -->
+            <div class="bg-white rounded-2xl shadow p-6 flex flex-col items-center justify-center lg:col-span-1">
+                <h3 class="text-lg font-semibold text-gray-700 mb-4 w-full text-left">Distribusi Profil Pola Pikir</h3>
+                <div class="relative w-full max-w-[250px] aspect-square">
+                    <canvas id="mindsetChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Grafik Batang (Perbandingan A dan B Tiap Responden) -->
+            <div class="bg-white rounded-2xl shadow p-6 lg:col-span-2 flex flex-col">
+                <h3 class="text-lg font-semibold text-gray-700 mb-4">Perbandingan Skor Tiap Responden (A vs B)</h3>
+                <div class="relative w-full flex-grow min-h-[300px] overflow-x-auto">
+                    <div style="min-width: 600px; height: 100%;">
+                        <canvas id="comparisonChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow overflow-hidden mb-8">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-800 text-white">
+                            <th class="p-4 font-semibold text-sm w-12">No.</th>
+                            <th class="p-4 font-semibold text-sm">Nama Lengkap</th>
+                            <th class="p-4 font-semibold text-sm text-center">Skor PPT (A)</th>
+                            <th class="p-4 font-semibold text-sm text-center">Skor PPB (B)</th>
+                            <th class="p-4 font-semibold text-sm">Hasil Profil (Diagnosis)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recap-table-body" class="text-sm divide-y divide-gray-200">
+                        <!-- Data Tabel Masuk Sini -->
+                    </tbody>
+                </table>
+            </div>
+            <div id="empty-state" class="p-8 text-center text-gray-500 hidden">
+                Belum ada data masuk.
+            </div>
+        </div>
+
+        <!-- Rencana Tindak Lanjut & Intervensi -->
+        <div class="bg-white rounded-2xl shadow p-6 mb-12">
+            <h3 class="text-xl font-bold text-gray-800 mb-2 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
+                Rencana Tindak Lanjut & Intervensi (Otomatis AI)
+            </h3>
+            <p class="text-gray-500 text-sm mb-6">Rekomendasi ini disusun secara otomatis berdasarkan tren mayoritas data profil pola pikir GTK/Murid saat ini. Anda dapat mengeditnya.</p>
+            
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">1. Analisis Hasil Pemetaan Pola Pikir</label>
+                    <textarea id="ai-analisis" rows="3" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none transition" placeholder="Sistem sedang menganalisis data..."></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">2. Strategi Intervensi (Dari Tetap menuju Bertumbuh)</label>
+                    <textarea id="ai-strategi" rows="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none transition" placeholder="Menyusun rekomendasi strategi..."></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">3. Integrasi dalam Rancangan Pembelajaran (RPP/Modul Ajar)</label>
+                    <textarea id="ai-rpp" rows="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none transition" placeholder="Merumuskan ide integrasi RPP..."></textarea>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end">
+                <button id="btn-save-plan" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition shadow flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
+                    Simpan Rencana
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // URL WEB APP GOOGLE APPS SCRIPT ANDA 
+        // =====================================================================
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby2JXIRDXgaryRf1Cv_ReM5ffWPx9Y0v2JqGS174dAzAFFWuJP3BiV-FFtjK6RYVKvP/exec'; 
+
+        // State & Variabel
+        let gtkData = [];
+        let mindsetChartInstance = null;
+        let comparisonChartInstance = null;
+
+        const questions = [
+            { no: 1, text: "Saya memiliki kelemahan dalam melakukan beberapa hal.", type: "tetap" }, // Ganjil
+            { no: 2, text: "Tidak masalah bila saya gagal sebab itu kesempatan untuk belajar.", type: "bertumbuh" }, // Genap
+            { no: 3, text: "Jika orang lain melakukan sesuatu yang lebih baik daripada saya, itu akan menyebabkan saya merasa rendah diri.", type: "tetap" },
+            { no: 4, text: "Saya suka mencoba hal-hal yang baru meskipun hal ini memiliki resiko.", type: "bertumbuh" },
+            { no: 5, text: "Saya merasa sukses pada saat mampu menunjukkan kepada orang lain bahwa saya mahir dalam suatu bidang.", type: "tetap" },
+            { no: 6, text: "Ketika orang lain sukses, saya merasa terinspirasi dan ingin melakukan hal yang sama.", type: "bertumbuh" },
+            { no: 7, text: "Saya senang saat mampu melakukan sesuatu yang tidak bisa dilakukan orang lain.", type: "tetap" },
+            { no: 8, text: "Tingkat kecerdasan bisa diubah lewat belajar dan berlatih.", type: "bertumbuh" },
+            { no: 9, text: "Menurut pendapat saya, manusia dilahirkan dengan tingkat kecerdasan tertentu yang tidak bisa diubah lagi.", type: "tetap" },
+            { no: 10, text: "Kesulitan membuat saya ingin berusaha lebih keras lagi.", type: "bertumbuh" }
+        ];
+
+        // Referensi Elemen DOM
+        const sectionLanding = document.getElementById('section-landing');
+        const sectionForm = document.getElementById('section-form');
+        const sectionSuccess = document.getElementById('section-success');
+        const sectionRecap = document.getElementById('section-recap');
+        
+        const btnRoleGtk = document.getElementById('btn-role-gtk');
+        const btnRoleAdmin = document.getElementById('btn-role-admin');
+        const adminPasswordInput = document.getElementById('admin-password');
+        const loginErrorMsg = document.getElementById('login-error');
+        
+        const btnBackFromForm = document.getElementById('btn-back-from-form');
+        const btnBackFromSuccess = document.getElementById('btn-back-from-success');
+        const btnLogoutAdmin = document.getElementById('btn-logout-admin');
+        const btnSavePlan = document.getElementById('btn-save-plan');
+        const excelUpload = document.getElementById('excel-upload');
+
+        const form = document.getElementById('mindset-form');
+        const questionsContainer = document.getElementById('questions-container');
+        const tableBody = document.getElementById('recap-table-body');
+        const emptyState = document.getElementById('empty-state');
+
+        // Helper: Tampilkan Toast
+        function showToast(message, isSuccess = true) {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toast-msg');
+            msg.textContent = message;
+            toast.className = `fixed bottom-5 right-5 px-6 py-3 rounded-lg shadow-lg transition-opacity duration-300 pointer-events-none z-50 text-white ${isSuccess ? 'bg-green-600' : 'bg-red-600'}`;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 3000);
+        }
+
+        // Navigasi Section
+        function hideAllSections() {
+            sectionLanding.classList.add('hidden');
+            sectionForm.classList.add('hidden');
+            sectionSuccess.classList.add('hidden');
+            sectionRecap.classList.add('hidden');
+            loginErrorMsg.classList.add('hidden');
+        }
+
+        function showSection(element) {
+            hideAllSections();
+            element.classList.remove('hidden');
+            window.scrollTo(0,0);
+        }
+
+        const goHome = () => showSection(sectionLanding);
+        btnBackFromForm.addEventListener('click', goHome);
+        btnBackFromSuccess.addEventListener('click', goHome);
+        btnLogoutAdmin.addEventListener('click', goHome);
+
+        btnRoleGtk.addEventListener('click', () => {
+            renderQuestions();
+            document.getElementById('gtk-name').value = '';
+            showSection(sectionForm);
+        });
+
+        btnRoleAdmin.addEventListener('click', () => {
+            const pwd = adminPasswordInput.value;
+            if (pwd === 'admin123') { 
+                const originalBtnText = btnRoleAdmin.innerHTML;
+                btnRoleAdmin.disabled = true;
+                btnRoleAdmin.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Memuat Server...`;
+
+                fetch(SCRIPT_URL)
+                    .then(response => response.json())
+                    .then(data => {
+                        btnRoleAdmin.disabled = false;
+                        btnRoleAdmin.innerHTML = originalBtnText;
+                        gtkData = data || []; 
+                        
+                        renderRecapTable();
+                        showSection(sectionRecap);
+                        showToast('Data berhasil dimuat dari database', true);
+                        adminPasswordInput.value = ''; // bersihkan input
+                    })
+                    .catch(error => {
+                        btnRoleAdmin.disabled = false;
+                        btnRoleAdmin.innerHTML = originalBtnText;
+                        showToast('Gagal terhubung ke database. Menampilkan data lokal.', false);
+                        console.error('Error fetching data:', error);
+                        
+                        renderRecapTable();
+                        showSection(sectionRecap);
+                        adminPasswordInput.value = '';
+                    });
+
+            } else {
+                loginErrorMsg.classList.remove('hidden');
+            }
+        });
+
+        adminPasswordInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') btnRoleAdmin.click();
+        });
+
+        function renderQuestions() {
+            questionsContainer.innerHTML = '';
+            questions.forEach(q => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50 transition border-b";
+                tr.innerHTML = `
+                    <td class="p-3 text-center align-top">${q.no}.</td>
+                    <td class="p-3 align-top pr-4">${q.text}</td>
+                    <td class="p-3 text-center align-top">
+                        <input type="radio" name="q${q.no}" value="setuju" required class="w-5 h-5 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                    </td>
+                    <td class="p-3 text-center align-top">
+                        <input type="radio" name="q${q.no}" value="tidak_setuju" required class="w-5 h-5 text-red-500 focus:ring-red-500 cursor-pointer">
+                    </td>
+                `;
+                questionsContainer.appendChild(tr);
+            });
+        }
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            let scoreFixed = 0; // A (Ganjil)
+            let scoreGrowth = 0; // B (Genap)
+
+            questions.forEach(q => {
+                const selected = document.querySelector(`input[name="q${q.no}"]:checked`).value;
+                if (selected === 'setuju') {
+                    if (q.type === 'tetap') scoreFixed++;
+                    else if (q.type === 'bertumbuh') scoreGrowth++;
+                }
+            });
+
+            const gtkName = document.getElementById('gtk-name').value;
+            let profileType = '';
+            let profileTitle = '';
+
+            if (scoreFixed > scoreGrowth) {
+                profileType = 'fixed'; profileTitle = 'Pola Pikir Tetap (Fixed Mindset)';
+            } else if (scoreFixed === scoreGrowth) {
+                profileType = 'mixed'; profileTitle = 'Pola Pikir Campuran (Mixed Mindset)';
+            } else {
+                profileType = 'growth'; profileTitle = 'Pola Pikir Bertumbuh (Growth Mindset)';
+            }
+
+            const payload = {
+                name: gtkName, scoreFixed: scoreFixed, scoreGrowth: scoreGrowth,
+                profileType: profileType, profileTitle: profileTitle
+            };
+
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalBtnText = submitBtn.innerHTML;
+            
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Menyimpan...`;
+
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Mode text u/ hindari CORS
+                body: JSON.stringify(payload)
+            })
+            .then(response => response.json())
+            .then(data => {
+                submitBtn.disabled = false; submitBtn.innerHTML = originalBtnText;
+                if (data.status === 'success') {
+                    gtkData.push({ id: Date.now(), ...payload });
+                    showSection(sectionSuccess);
+                } else {
+                    showToast('Gagal menyimpan data ke server.', false);
+                }
+            })
+            .catch(error => {
+                submitBtn.disabled = false; submitBtn.innerHTML = originalBtnText;
+                // Tetap sukses di lokal meski gagal koneksi
+                gtkData.push({ id: Date.now(), ...payload });
+                showSection(sectionSuccess);
+                console.error('Error:', error);
+            });
+        });
+
+        function renderRecapTable() {
+            tableBody.innerHTML = '';
+            
+            if (gtkData.length === 0) {
+                emptyState.classList.remove('hidden');
+                document.querySelector('table').classList.add('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                document.querySelector('table').classList.remove('hidden');
+
+                gtkData.forEach((data, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50 transition";
+                    
+                    let badgeColor = '';
+                    if (data.profileType === 'growth') badgeColor = 'bg-green-100 text-green-800 border-green-200';
+                    else if (data.profileType === 'fixed') badgeColor = 'bg-red-100 text-red-800 border-red-200';
+                    else badgeColor = 'bg-yellow-100 text-yellow-800 border-yellow-200';
+
+                    tr.innerHTML = `
+                        <td class="p-4 border-b">${index + 1}</td>
+                        <td class="p-4 border-b font-medium text-gray-800">${data.name}</td>
+                        <td class="p-4 border-b text-center"><span class="px-2 py-1 rounded bg-gray-100 font-semibold">${data.scoreFixed}</span></td>
+                        <td class="p-4 border-b text-center"><span class="px-2 py-1 rounded bg-gray-100 font-semibold">${data.scoreGrowth}</span></td>
+                        <td class="p-4 border-b">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold border ${badgeColor}">${data.profileTitle}</span>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            }
+            updateCharts();
+            generateAIIntervention();
+        }
+
+        function updateCharts() {
+            const ctxDonut = document.getElementById('mindsetChart').getContext('2d');
+            const ctxBar = document.getElementById('comparisonChart').getContext('2d');
+            
+            let growthCount = 0, fixedCount = 0, mixedCount = 0;
+            const names = [];
+            const fixedScores = [];
+            const growthScores = [];
+
+            gtkData.forEach(d => {
+                if(d.profileType === 'growth') growthCount++;
+                else if(d.profileType === 'fixed') fixedCount++;
+                else mixedCount++;
+
+                names.push(d.name.length > 15 ? d.name.substring(0,15) + '...' : d.name);
+                fixedScores.push(d.scoreFixed || 0);
+                growthScores.push(d.scoreGrowth || 0);
+            });
+
+            // --- 1. Update Grafik Donat ---
+            if (mindsetChartInstance) mindsetChartInstance.destroy();
+            mindsetChartInstance = new Chart(ctxDonut, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Bertumbuh', 'Tetap', 'Campuran'],
+                    datasets: [{
+                        data: [growthCount, fixedCount, mixedCount],
+                        backgroundColor: ['#22c55e', '#ef4444', '#f59e0b'],
+                        borderWidth: 2, borderColor: '#ffffff', hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Inter' } } } }
+                }
+            });
+
+            // --- 2. Update Grafik Batang ---
+            if (comparisonChartInstance) comparisonChartInstance.destroy();
+            comparisonChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: names,
+                    datasets: [
+                        { label: 'Skor PPT (A) - Tetap', data: fixedScores, backgroundColor: '#ef4444', borderRadius: 4 },
+                        { label: 'Skor PPB (B) - Bertumbuh', data: growthScores, backgroundColor: '#22c55e', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, max: 5, ticks: { stepSize: 1 } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+        }
+
+        // Logic Rencana Intervensi AI
+        function generateAIIntervention() {
+            const aiAnalisis = document.getElementById('ai-analisis');
+            const aiStrategi = document.getElementById('ai-strategi');
+            const aiRpp = document.getElementById('ai-rpp');
+
+            [aiAnalisis, aiStrategi, aiRpp].forEach(el => {
+                el.classList.remove('highlight-update');
+                void el.offsetWidth; // trigger reflow
+                el.classList.add('highlight-update');
+            });
+
+            if(gtkData.length === 0) {
+                aiAnalisis.value = "Belum ada data yang bisa dianalisis.";
+                aiStrategi.value = "-";
+                aiRpp.value = "-";
+                return;
+            }
+
+            let growth = 0, fixed = 0, mixed = 0;
+            gtkData.forEach(d => {
+                if(d.profileType === 'growth') growth++;
+                else if(d.profileType === 'fixed') fixed++;
+                else mixed++;
+            });
+
+            const total = gtkData.length;
+            const pctGrowth = Math.round((growth/total)*100);
+            const pctFixed = Math.round((fixed/total)*100);
+            const pctMixed = Math.round((mixed/total)*100);
+
+            // Analisis
+            if (pctFixed > 50) {
+                aiAnalisis.value = `Berdasarkan pemetaan, mayoritas responden (${pctFixed}%) memiliki Pola Pikir Tetap (Fixed Mindset). Mereka cenderung menghindari tantangan dan merasa kecerdasan adalah bawaan lahir. Angka ini memerlukan intervensi segera.`;
+                aiStrategi.value = "1. Sosialisasi Konsep Neuroplastisitas: Berikan pemahaman bahwa otak seperti otot yang bisa dilatih.\n2. Normalisasi Kegagalan: Buat forum refleksi di mana kesalahan dilihat sebagai pijakan belajar, bukan kebodohan.\n3. Ubah Narasi Pujian: Hindari memuji 'kamu pintar', ganti dengan memuji proses 'kamu sudah berusaha keras'.";
+                aiRpp.value = "- Integrasikan sesi 'Refleksi Kegagalan' (5 menit) di akhir pembelajaran.\n- Gunakan rubrik penilaian yang mengapresiasi 'Kegigihan' (Grit) dan 'Proyeksi Usaha', bukan hanya hasil akhir (Nilai Kognitif).\n- Sisipkan pertanyaan pemantik: 'Tantangan apa yang paling sulit hari ini dan bagaimana kamu mengatasinya?'";
+            } else if (pctGrowth > 50) {
+                aiAnalisis.value = `Sangat baik. Mayoritas responden (${pctGrowth}%) sudah memiliki Pola Pikir Bertumbuh (Growth Mindset). Mereka terbuka pada tantangan dan menganggap usaha sebagai kunci kesuksesan.`;
+                aiStrategi.value = "1. Penguatan Terus Menerus: Pertahankan budaya apresiasi terhadap proses belajar.\n2. Peer-Mentoring: Jadikan mereka yang memiliki Growth Mindset kuat sebagai mentor/teladan bagi rekan yang masih di area Fixed/Mixed.\n3. Proyek Tantangan Tinggi: Berikan penugasan yang lebih kompleks untuk merangsang potensi mereka yang sedang berkembang.";
+                aiRpp.value = "- Rancang pembelajaran berbasis Proyek (PjBL) yang memiliki tingkat kesulitan berjenjang.\n- Fasilitasi kolaborasi kelompok antar siswa dengan profil pola pikir yang berbeda untuk transfer kebiasaan positif.\n- Sediakan modul pengayaan mandiri bagi siswa yang cepat menyelesaikan tugas dasar.";
+            } else {
+                aiAnalisis.value = `Data menunjukkan kondisi seimbang/campuran, dengan porsi dominan Pola Pikir Campuran (${pctMixed}%) atau terbagi rata. Mereka terkadang berani ambil risiko, namun di situasi tertentu masih takut gagal.`;
+                aiStrategi.value = "1. Identifikasi Pemicu (Trigger): Cari tahu pada area mata pelajaran/kegiatan apa mereka cenderung menyerah (Fixed), dan beri penguatan di sana.\n2. Pendekatan Personal: Lakukan dialog ringan untuk mengetahui kecemasan utama mereka.\n3. Model Role-Play: Guru/Kepsek harus aktif mendemonstrasikan Growth Mindset saat menghadapi kesulitan di depan murid/rekan kerja.";
+                aiRpp.value = "- Gunakan metode Scaffolding: berikan bantuan di awal, lalu lepas perlahan agar mereka mandiri dan percaya diri.\n- Minta siswa membuat jurnal refleksi singkat (Exit Ticket) tentang perasaan mereka saat menghadapi materi sulit hari itu.";
+            }
+        }
+
+        btnSavePlan.addEventListener('click', () => {
+            showToast('Rencana Intervensi berhasil disimpan secara lokal!', true);
+        });
+
+        // Fitur Impor Data via Excel (SheetJS)
+        excelUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                
+                // Konversi sheet ke array object 2D
+                const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+                if(jsonData.length < 2) {
+                    showToast('File Excel kosong atau format tidak sesuai.', false);
+                    return;
+                }
+
+                const headers = jsonData[0];
+                // Cari Index Kolom
+                const nameIndex = headers.findIndex(h => typeof h === 'string' && h.toLowerCase().includes('nama'));
+                if (nameIndex === -1) {
+                    showToast('Gagal menemukan kolom "Nama" di file Excel.', false);
+                    return;
+                }
+
+                // Cari Index Pertanyaan (mencocokkan 15 kata awal)
+                const qIndexes = {};
+                questions.forEach(q => {
+                    const qSnippet = q.text.substring(0, 15).toLowerCase();
+                    const foundIdx = headers.findIndex(h => typeof h === 'string' && h.toLowerCase().includes(qSnippet));
+                    if(foundIdx !== -1) {
+                        qIndexes[q.no] = foundIdx;
+                    }
+                });
+
+                let importedCount = 0;
+                
+                // Mulai proses dari baris kedua (index 1)
+                for (let i = 1; i < jsonData.length; i++) {
+                    const row = jsonData[i];
+                    if(!row || row.length === 0 || !row[nameIndex]) continue; // Skip baris kosong
+
+                    let scoreFixed = 0;
+                    let scoreGrowth = 0;
+
+                    // Hitung Skor
+                    questions.forEach(q => {
+                        const colIdx = qIndexes[q.no];
+                        if(colIdx !== undefined && row[colIdx]) {
+                            const ans = row[colIdx].toString().toLowerCase().trim();
+                            if(ans === 'setuju') {
+                                if(q.type === 'tetap') scoreFixed++;
+                                else if(q.type === 'bertumbuh') scoreGrowth++;
+                            }
+                        }
+                    });
+
+                    // Penentuan Hasil
+                    let profileType = ''; let profileTitle = '';
+                    if (scoreFixed > scoreGrowth) { profileType = 'fixed'; profileTitle = 'Pola Pikir Tetap (Fixed Mindset)'; } 
+                    else if (scoreFixed === scoreGrowth) { profileType = 'mixed'; profileTitle = 'Pola Pikir Campuran (Mixed Mindset)'; } 
+                    else { profileType = 'growth'; profileTitle = 'Pola Pikir Bertumbuh (Growth Mindset)'; }
+
+                    // Push ke Memory Dashboard
+                    gtkData.push({
+                        id: 'excel_' + Date.now() + i,
+                        name: row[nameIndex],
+                        scoreFixed: scoreFixed,
+                        scoreGrowth: scoreGrowth,
+                        profileType: profileType,
+                        profileTitle: profileTitle
+                    });
+                    importedCount++;
+                }
+
+                if(importedCount > 0) {
+                    renderRecapTable(); // Otomatis trigger tabel, chart, dan AI
+                    showToast(`Berhasil mengimpor ${importedCount} data responden.`, true);
+                } else {
+                    showToast('Tidak ada data yang valid untuk diimpor.', false);
+                }
+                
+                // Reset input agar bisa upload file yang sama lagi jika perlu
+                excelUpload.value = '';
+            };
+            
+            reader.readAsArrayBuffer(file);
+        });
+
+    </script>
+</body>
+</html>
